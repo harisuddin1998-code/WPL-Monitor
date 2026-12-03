@@ -27,6 +27,22 @@ until mariadb-admin ping --silent 2>/dev/null; do
 done
 mariadb -uroot -e "CREATE USER IF NOT EXISTS 'monitor'@'127.0.0.1' IDENTIFIED BY '$PASS'; ALTER USER 'monitor'@'127.0.0.1' IDENTIFIED BY '$PASS'; GRANT ALL PRIVILEGES ON *.* TO 'monitor'@'127.0.0.1'; FLUSH PRIVILEGES;"
 
+# database panel login (user "dbadmin"): DBADMIN_PASSWORD in the app's .env, else a generated one in /data/dbadmin_pass
+DBP=""
+[ -f /app/.env ] && DBP="$(grep -E '^DBADMIN_PASSWORD=' /app/.env | tail -n 1 | cut -d= -f2- | tr -d '\r')"
+if [ -z "$DBP" ]; then
+  [ -s /data/dbadmin_pass ] || head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n' > /data/dbadmin_pass
+  DBP="$(cat /data/dbadmin_pass)"
+fi
+DBQ="$(printf '%s' "$DBP" | sed "s/\\\\/\\\\\\\\/g; s/'/''/g")"
+for H in 127.0.0.1 localhost; do
+  mariadb -uroot -e "CREATE USER IF NOT EXISTS 'dbadmin'@'$H' IDENTIFIED BY '$DBQ'; ALTER USER 'dbadmin'@'$H' IDENTIFIED BY '$DBQ'; GRANT ALL PRIVILEGES ON edumanage.* TO 'dbadmin'@'$H';"
+done
+mariadb -uroot -e "FLUSH PRIVILEGES;"
+php -d display_errors=0 -d log_errors=1 -d upload_max_filesize=32M -d post_max_size=32M \
+  -S 127.0.0.1:8081 /app/dbadmin/router.php >/data/dbadmin.log 2>&1 &
+export MONITOR_DBADMIN=127.0.0.1:8081
+
 export EDUMANAGE_DB_HOST=127.0.0.1 EDUMANAGE_DB_PORT=3306 EDUMANAGE_DB_USER=monitor EDUMANAGE_DB_PASS="$PASS" EDUMANAGE_DB_NAME=edumanage
 HAVE="$(mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='edumanage' AND table_name='students'")"
 if [ "$HAVE" = "0" ]; then

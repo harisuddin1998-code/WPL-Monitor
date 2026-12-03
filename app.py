@@ -1291,6 +1291,39 @@ def install():
     return INSTALL_PAGE.format(content=f'<p>This creates the <code>{DB_NAME}</code> database in XAMPP MySQL and loads the school data (students, teachers, attendance, marks, fees, timetable).</p>{warn}<form method="post"><button type="submit">{"Reset and reinstall" if exists else "Install database"}</button></form>')
 
 
+# ---------------------------------------------------------------- database panel (server only)
+# On the server (Docker) a private Adminer runs on 127.0.0.1:8081 and is reached only through /dbadmin.
+# Adminer asks for its own login (user "dbadmin"); MySQL itself is never opened to the internet.
+DBADMIN = os.environ.get("MONITOR_DBADMIN", "")   # e.g. 127.0.0.1:8081, set by docker-entrypoint.sh
+HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
+       "transfer-encoding", "upgrade", "content-length", "content-encoding", "host"}
+
+
+@app.route("/dbadmin", methods=["GET", "POST"])
+@app.route("/dbadmin/", methods=["GET", "POST"])
+def dbadmin():
+    if not DBADMIN:
+        abort(404)
+    if not request.path.endswith("/"):
+        return ("", 301, {"Location": "/dbadmin/" + ("?" + request.query_string.decode() if request.query_string else "")})
+    import http.client
+    host, port = DBADMIN.split(":")
+    # keep the /dbadmin/ path: Adminer builds its links from the address it was asked for
+    url = "/dbadmin/" + ("?" + request.query_string.decode("latin-1") if request.query_string else "")
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP}
+    headers["Host"] = request.host
+    try:
+        conn = http.client.HTTPConnection(host, int(port), timeout=300)
+        conn.request(request.method, url, body=request.get_data(), headers=headers)
+        r = conn.getresponse()
+        data = r.read()
+    except OSError:
+        return ("Database panel is starting, reload in a few seconds.", 503)
+    out = [(k, v) for k, v in r.getheaders() if k.lower() not in HOP]
+    conn.close()
+    return (data, r.status, out)
+
+
 # ---------------------------------------------------------------- static files
 PUBLIC = ("index.html", "css/", "js/", "uploads/")
 
