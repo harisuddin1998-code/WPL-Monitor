@@ -20,6 +20,7 @@ const P = {
   check:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   exam:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
   bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/>',
@@ -509,12 +510,72 @@ function reportCard(sid, exId = 2) {
 }
 
 /* ================= TIMETABLE ================= */
+const ttSecId = () => S.role === "student" ? meStudent.secId : S.tt.sec;
+const teacherSlot = (d, pi) => D.sections.map(sec => ({ sec, c: D.timetable[sec.id][d][pi] })).find(x => x.c && x.c !== "off" && x.c.teacher && x.c.teacher.id === meTeacher.id);
+
+/* Download the timetable on screen as an A4 PDF (jsPDF + autotable, loaded only when asked for) */
+const loadJs = src => new Promise((ok, no) => {
+  if (document.querySelector(`script[src="${src}"]`)) return ok();
+  const s = document.createElement("script"); s.src = src; s.onload = ok;
+  s.onerror = () => { s.remove(); no(new Error("Could not load the PDF tool. Check the internet connection and try again.")); };
+  document.head.appendChild(s);
+});
+async function ttPdf(btn) {
+  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>Preparing PDF…`;
+  try {
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+    const teacherMode = S.role === "teacher", secId = ttSecId(), sec = secById(secId);
+    const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const RED = [213, 20, 45], INK = [27, 15, 17], MUTED = [142, 122, 126];
+    const title = teacherMode ? `${meTeacher.name} - Timetable` : `Timetable - ${sec.label}`;
+    const sub = teacherMode ? `${meTeacher.periods} periods a week  |  ${allMySubjects().join(", ")}` : `Room ${sec.room}  |  Class teacher ${sec.classTeacher.name}`;
+    // header
+    doc.setFillColor(...RED); doc.roundedRect(12, 10, 11, 11, 2.5, 2.5, "F");
+    doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text("M", 17.5, 17.6, { align: "center" });
+    doc.setTextColor(...INK); doc.setFontSize(17); doc.text(title, 27, 15.2);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...MUTED); doc.text(`${sub}  |  Session 2026-27  |  Iqra Model School`, 27, 20.6);
+    doc.setTextColor(...RED); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("MONITOR", 285, 15.2, { align: "right" });
+    // table
+    const body = [];
+    D.PERIODS.forEach((p, pi) => {
+      if (p[0] === "BREAK") { body.push([{ content: "Break\n10:40", styles: { fontStyle: "bold" } }, { content: "RECESS  |  10:40 TO 11:10", colSpan: D.DAYS.length, styles: { halign: "center", fontStyle: "bold", textColor: MUTED, fillColor: [248, 240, 241] } }]); return; }
+      body.push([`Period ${pi < 4 ? pi + 1 : pi}\n${p[0]} - ${p[1]}`, ...D.DAYS.map(d => {
+        if (teacherMode) { const hit = teacherSlot(d, pi); return hit ? { content: `Grade ${hit.sec.grade}-${hit.sec.name}\n${hit.c.subject}  |  ${hit.sec.room}`, busy: true } : "Free"; }
+        const c = D.timetable[secId][d][pi];
+        if (c === "off") return "-";
+        if (c.activity) return { content: `${c.subject}\nSaturday programme`, busy: true };
+        return { content: `${c.subject}\n${c.teacher.name}`, busy: true };
+      })]);
+    });
+    doc.autoTable({
+      startY: 27, margin: { left: 12, right: 12, bottom: 14 }, theme: "grid",
+      head: [["Time", ...D.DAYS]], body,
+      styles: { font: "helvetica", fontSize: 9, cellPadding: 2.4, valign: "middle", halign: "center", textColor: INK, lineColor: [237, 224, 226], lineWidth: 0.2, minCellHeight: 14 },
+      headStyles: { fillColor: RED, textColor: 255, fontStyle: "bold", fontSize: 10, minCellHeight: 9 },
+      columnStyles: Object.assign({ 0: { cellWidth: 30, halign: "left", fillColor: [251, 246, 246] } }, ...D.DAYS.map((d, i) => ({ [i + 1]: { cellWidth: (273 - 30) / D.DAYS.length } }))),
+      didParseCell: x => {
+        if (x.section !== "body" || x.column.index === 0) return;
+        const raw = x.cell.raw;
+        if (raw && raw.busy) { x.cell.styles.fillColor = [253, 230, 233]; x.cell.styles.textColor = [107, 10, 24]; x.cell.styles.fontStyle = "bold"; }
+        else if (typeof raw === "string") x.cell.styles.textColor = MUTED;
+      },
+    });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+    doc.text(`Generated by Monitor on ${fmtD(D.TODAY)} 2026  |  wpl-monitor.originssolutions.com`, 12, 203);
+    const file = (teacherMode ? `Timetable-${meTeacher.name}` : `Timetable-${sec.label}`).replace(/[^A-Za-z0-9-]+/g, "-").replace(/-+/g, "-") + ".pdf";
+    doc.save(file);
+    toast("Timetable downloaded as PDF", "check");
+  } catch (er) { toast(er.message || "Could not make the PDF", "alert"); }
+  btn.disabled = false; btn.innerHTML = label;
+}
+
 function vTimetable() {
   const teacherMode = S.role === "teacher";
-  let secId = S.role === "student" ? meStudent.secId : S.tt.sec;
+  let secId = ttSecId();
   const today = "Fri", np = nowPeriod();
   const cell = (d, pi) => {
-    if (teacherMode) { const hit = D.sections.map(sec => ({ sec, c: D.timetable[sec.id][d][pi] })).find(x => x.c && x.c !== "off" && x.c.teacher && x.c.teacher.id === meTeacher.id); return hit ? `<div class="slot ${d === today && pi === np ? "now" : ""}" style="color:var(--c1)"><b>Grade ${hit.sec.grade}-${hit.sec.name}</b><small>${h(hit.c.subject)} · ${hit.sec.room}</small></div>` : `<div class="off">Free</div>`; }
+    if (teacherMode) { const hit = teacherSlot(d, pi); return hit ? `<div class="slot ${d === today && pi === np ? "now" : ""}" style="color:var(--c1)"><b>Grade ${hit.sec.grade}-${hit.sec.name}</b><small>${h(hit.c.subject)} · ${hit.sec.room}</small></div>` : `<div class="off">Free</div>`; }
     const c = D.timetable[secId][d][pi]; if (c === "off") return `<div class="off">—</div>`;
     if (c.activity) return `<div class="slot" style="color:var(--c8)"><b>${h(c.subject)}</b><small>Saturday programme</small></div>`;
     return `<div class="slot ${d === today && pi === np ? "now" : ""}" style="color:${D.SUBJ_COLOR[c.subject] || "var(--c1)"}"><b>${h(c.subject)}</b><small>${h(c.teacher.name)}</small></div>`;
@@ -522,7 +583,7 @@ function vTimetable() {
   let g = `<div class="h">Time</div>${D.DAYS.map(d => `<div class="h" style="${d === today ? "color:var(--brand)" : ""}">${d}${d === today ? " · today" : ""}</div>`).join("")}`;
   D.PERIODS.forEach((p, pi) => { if (p[0] === "BREAK") { g += `<div class="t"><b>Break</b>10:40</div><div class="brk">RECESS · 10:40 TO 11:10</div>`; return; } g += `<div class="t"><b>Period ${pi < 4 ? pi + 1 : pi}</b>${p[0]}–${p[1]}</div>` + D.DAYS.map(d => `<div>${cell(d, pi)}</div>`).join(""); });
   const sec = secById(secId);
-  return pageHead("Academics", teacherMode ? "My Timetable" : "Timetable", teacherMode ? `${meTeacher.periods} periods a week · ${h(ME.role === "teacher" ? allMySubjects().join(", ") : meTeacher.subject)}` : `${sec.label} · Room ${sec.room} · Class teacher ${h(sec.classTeacher.name)}`, (S.role === "admin" || S.role === "headmaster") ? `<select class="input" id="ttSec" style="width:auto" aria-label="Section">${D.sections.map(s => `<option value="${s.id}" ${s.id === secId ? "selected" : ""}>${s.label}</option>`).join("")}</select>` : "") + `
+  return pageHead("Academics", teacherMode ? "My Timetable" : "Timetable", teacherMode ? `${meTeacher.periods} periods a week · ${h(ME.role === "teacher" ? allMySubjects().join(", ") : meTeacher.subject)}` : `${sec.label} · Room ${sec.room} · Class teacher ${h(sec.classTeacher.name)}`, ((S.role === "admin" || S.role === "headmaster") ? `<select class="input" id="ttSec" style="width:auto" aria-label="Section">${D.sections.map(s => `<option value="${s.id}" ${s.id === secId ? "selected" : ""}>${s.label}</option>`).join("")}</select>` : "") + `<button class="btn primary" type="button" data-tt-pdf>${ic("download")}Download PDF</button>`) + `
   <div class="card"><div class="tbl-wrap"><div class="tt">${g}</div></div></div>
   <div class="legend">${teacherMode ? "" : [...new Set(D.subjectsFor(sec.grade))].map(s => `<span><i style="background:${D.SUBJ_COLOR[s]}"></i>${h(s)}</span>`).join("")}<span><i style="background:var(--accent)"></i>Current period (outline)</span></div>`;
 }
@@ -904,6 +965,7 @@ document.addEventListener("click", e => {
   { const m = $("#tabMenu"); if (m && !m.hidden && !q("[data-tab-new]")) m.hidden = true; }
   if ((el = q("[data-tab-x]"))) { e.stopPropagation(); closeTab(el.dataset.tabX); return; }
   if ((el = q("[data-tab-new]"))) { const m = $("#tabMenu"); if (m) { m.hidden = !m.hidden; const r = el.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, innerWidth - 240)) + "px"; m.style.top = (r.bottom + 6) + "px"; } else toast("All pages are already open", "check"); return; }
+  if ((el = q("[data-tt-pdf]"))) { if (!el.disabled) ttPdf(el); return; }
   if ((el = q("[data-tab-open]"))) { nav(el.dataset.tabOpen); return; }
   if ((el = q("[data-tab]"))) { nav(el.dataset.tab); return; }
   if ((el = q("[data-nav]"))) { closeLayers(); return; }
