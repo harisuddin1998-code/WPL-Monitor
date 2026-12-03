@@ -112,7 +112,7 @@ window.FaceUI = function (X) {
     const g = c.getContext("2d"); g.drawImage(img.canvas, 0, 0);
     const lw = Math.max(2, c.width / 400), fs = Math.max(12, Math.round(c.width / 70));
     img.faces.forEach((f, i) => {
-      const b = f.box, col = f.sid ? "#1D8A59" : "#E0A100";
+      const b = f.box, col = f.sid ? "#D5142D" : "#FFFFFF";
       g.lineWidth = lw; g.strokeStyle = col; g.strokeRect(b.x, b.y, b.width, b.height);
       const label = f.sid ? stById(f.sid).name.split(" ")[0] : `? ${i + 1}`;
       g.font = `600 ${fs}px Figtree, sans-serif`;

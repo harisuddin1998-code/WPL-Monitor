@@ -7,7 +7,9 @@ const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;"
 const rs = n => "Rs " + Math.round(n).toLocaleString("en-US");
 const rsK = n => n >= 1e6 ? "Rs " + (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? "Rs " + Math.round(n / 1e3) + "k" : "Rs " + n;
 const initials = n => n.split(" ").filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
-const av = (name, color, cls = "") => `<span class="avatar ${cls}" style="background:${color}">${h(initials(name))}</span>`;
+// avatars: one of the brand reds, picked from the name so a person always keeps the same shade
+const AV_RED = ["#D5142D", "#A60E22", "#6B0A19", "#E0435A", "#B8283D", "#8E1527", "#C2334A", "#3D0A12"];
+const av = (name, color, cls = "") => `<span class="avatar ${cls}" style="background:${AV_RED[[...String(name || "")].reduce((a, c) => a + c.charCodeAt(0), 0) % AV_RED.length]}">${h(initials(name))}</span>`;
 const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const fmtD = d => `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}`;
 const store = { get(k, f) { try { const v = localStorage.getItem("edumanage." + k); return v == null ? f : JSON.parse(v); } catch { return f; } }, set(k, v) { try { localStorage.setItem("edumanage." + k, JSON.stringify(v)); } catch {} } };
@@ -93,7 +95,7 @@ const USERS = {
   headmaster: { name: ME.name, title: "Head Master", color: "#A60E22" },
   teacher: { name: meTeacher.name, title: (ME.role === "teacher" ? allMySubjects().join(", ") : meTeacher.subject) + " Teacher", color: meTeacher.color },
   student: { name: meStudent.name, title: `Grade ${meStudent.grade}-${meStudent.section} · Roll ${meStudent.roll}`, color: meStudent.color, photo: meStudent.photo },
-  parent: { name: ME.role === "parent" ? ME.name : meStudent.father, title: `Parent of ${myKids.length} student${myKids.length === 1 ? "" : "s"}`, color: "#6B5BC4" }
+  parent: { name: ME.role === "parent" ? ME.name : meStudent.father, title: `Parent of ${myKids.length} student${myKids.length === 1 ? "" : "s"}`, color: "#7A0A1B" }
 };
 const NAV = {
   headmaster: [["Overview", [["dashboard","Dashboard","dash"]]], ["Academics", [["lms","Academic Monitor","exam"],["students","Students","users"],["teachers","Teachers","teacher"],["attendance","Attendance","check"],["exams","Results & Approval","trophy"],["timetable","Timetable","clock"]]], ["School", [["fees","Fee Summary","cash"],["staff","Staff & Payroll","teacher"],["notices","Notices","mega"],["roles","Roles & Access","shield"]]]],
@@ -504,7 +506,7 @@ function reportCard(sid, exId = 2) {
     <div class="doc-h"><span class="logo">IM</span><div style="flex:1"><h3>${h(D.SCHOOL.name)}</h3><small>${h(D.SCHOOL.campus)} · Progress Report · Session ${D.SCHOOL.year}</small></div><div style="text-align:right"><small>${h(ex.name)}</small><div class="grade">${r.grade[1]}</div></div></div>
     <div class="sum"><div><span>Student</span><b style="font-size:14px">${h(s.name)}</b></div><div><span>Class</span><b>${s.grade}-${s.section}</b></div><div><span>Roll / Adm.</span><b style="font-size:13px">${s.roll} · ${s.admNo}</b></div><div><span>Father</span><b style="font-size:13px">${h(s.father)}</b></div></div>
     <table><thead><tr><th>Subject</th><th class="r">Total</th><th class="r">Obtained</th><th class="r">%</th><th class="c">Grade</th><th>Teacher's remarks</th></tr></thead><tbody>${r.subs.map(sub => { const pc = Math.round(r.m[sub] / ex.total * 100), g = D.gradeOf(pc); return `<tr><td>${h(sub)}</td><td class="r">${ex.total}</td><td class="r"><b>${r.m[sub]}</b></td><td class="r">${pc}</td><td class="c">${g[1]}</td><td>${g[2]}</td></tr>`; }).join("")}<tr><th>Grand total</th><th class="r">${r.tot}</th><th class="r">${r.obt}</th><th class="r">${r.pct}</th><th class="c">${r.grade[1]}</th><th>${r.grade[2]}</th></tr></tbody></table>
-    <div class="sum"><div><span>Percentage</span><b>${r.pct}%</b></div><div><span>Position</span><b>${ordinal(pos.pos[s.id])} of ${pos.n}</b></div><div><span>Attendance</span><b>${p}%</b></div><div><span>Result</span><b style="color:${r.pct >= 40 ? "#1D8A59" : "#C0402B"}">${r.pct >= 40 ? "PASS" : "FAIL"}</b></div></div>
+    <div class="sum"><div><span>Percentage</span><b>${r.pct}%</b></div><div><span>Position</span><b>${ordinal(pos.pos[s.id])} of ${pos.n}</b></div><div><span>Attendance</span><b>${p}%</b></div><div><span>Result</span><b style="color:${r.pct >= 40 ? "#A60E22" : "#3D0A12"}">${r.pct >= 40 ? "PASS" : "FAIL"}</b></div></div>
     <p style="margin:0"><b>Class teacher's comment:</b> ${r.pct >= 80 ? `${h(s.name.split(" ")[0])} is a hard-working student with excellent results. Keep it up.` : r.pct >= 60 ? `${h(s.name.split(" ")[0])} is doing well. More practice in weaker subjects will improve the grade.` : `${h(s.name.split(" ")[0])} needs regular revision at home and extra attention in class.`}</p>
     <div class="sign"><div>${h(sec.classTeacher.name)}<br>Class Teacher</div><div>Principal</div><div>Parent / Guardian</div></div></div>`, `<span class="hint">Generated by Monitor on ${fmtD(D.TODAY)} 2026</span><button class="btn primary" data-close>Done</button>`, true);
 }
