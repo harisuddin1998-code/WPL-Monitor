@@ -273,13 +273,9 @@ input[type=file].input{padding:8px 10px}
 .kpi .k-val{font-size:32px;font-weight:700;letter-spacing:-.035em;line-height:1.05}
 .kpi .k-val small{font-size:16px;font-weight:600;letter-spacing:0}
 .kpi .k-foot{font-size:12.5px}
-.k-ic.tone-brand{background:linear-gradient(145deg,#FF5468,#D5142D);color:#fff;box-shadow:0 10px 20px -10px var(--brand-glow)}
-.k-ic.tone-info{background:linear-gradient(145deg,#5B8CFF,#2B5FD9);color:#fff;box-shadow:0 10px 20px -10px rgba(43,95,217,.5)}
-.k-ic.tone-good{background:linear-gradient(145deg,#3DD598,#0E8A5F);color:#fff;box-shadow:0 10px 20px -10px rgba(14,138,95,.5)}
+/* every box icon chip is the brand red with a white icon, whatever tone the page asks for */
+.k-ic,.k-ic.tone-brand,.k-ic.tone-info,.k-ic.tone-good,.k-ic.tone-bad,.k-ic.tone-accent,.k-ic.tone-warn{background:linear-gradient(145deg,#FF5468,#D5142D);color:#fff;box-shadow:0 10px 20px -10px var(--brand-glow)}
 .tone-good{background:var(--good-soft);color:var(--good)}
-.k-ic.tone-bad{background:linear-gradient(145deg,#FF8A5C,#DA4520);color:#fff;box-shadow:0 10px 20px -10px rgba(218,69,32,.5)}
-.k-ic.tone-accent{background:linear-gradient(145deg,#4A3236,#1D1315);color:#fff;box-shadow:0 10px 20px -10px rgba(0,0,0,.5)}
-:root[data-theme="dark"] .k-ic.tone-accent{background:linear-gradient(145deg,#F9EEF0,#C9B3B8);color:#1A0E10}
 .kpi-link{cursor:pointer}
 .kpi-link:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
 .kpi-link:active{transform:translateY(-1px) scale(.99)}
