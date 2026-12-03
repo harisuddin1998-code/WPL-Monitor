@@ -7,6 +7,10 @@ mkdir -p /data/uploads /data/submissions /run/mysqld
 chown mysql:mysql /run/mysqld
 
 # keep uploads, hand-ins and the session key on the persistent volume
+# the login backdrop (video + photos) ships with the code: refresh it on the volume every start
+for d in media samples; do
+  if [ -d "/app/uploads/$d" ] && [ ! -L /app/uploads ]; then mkdir -p "/data/uploads/$d"; cp -a "/app/uploads/$d/." "/data/uploads/$d/"; fi
+done
 rm -rf /app/uploads /app/submissions
 ln -sfn /data/uploads /app/uploads
 ln -sfn /data/submissions /app/submissions

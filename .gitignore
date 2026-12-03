@@ -4,5 +4,8 @@ __pycache__/
 .secret_key
 .claude/
 submissions/
-uploads/
 *.log
+# uploads are private (faces, class photos); only the login page backdrop is shipped
+uploads/*
+!uploads/media/
+!uploads/samples/
